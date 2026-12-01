@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Analizador SENAMHI - Alerta de Heladas</title>
+<style>
+:root{--bg:#f4efe6;--card:#fffdf8;--tx:#242b24;--mut:#6e756b;--pri:#244c3b;--bd:#d8cdbb;--ok:#326b4c;--er:#b4493b;--gold:#b58a50;--soft:#e9e1d3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px "Segoe UI",Arial,sans-serif}
+header{background:linear-gradient(120deg,#18382b,#315b43 62%,#76583a);color:#fff8eb;padding:26px clamp(16px,4vw,48px);border-bottom:4px solid #b58a50}header h1{margin:0;font-size:clamp(20px,3vw,28px)}header p{opacity:.85;margin:6px 0 0}
+main{max-width:1250px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:20px;box-shadow:0 8px 24px #3a2c1a12}.full{grid-column:1/-1}
+h2{font-size:16px;color:var(--pri);margin:0 0 12px}h3{font-size:14px;margin:12px 0;color:var(--pri)}
+textarea{width:100%;min-height:105px;font:14px Consolas,monospace;padding:10px;border:1px solid var(--bd);border-radius:8px}
+button,select,input{font:inherit}button{background:var(--pri);color:#fff;border:0;border-radius:9px;padding:9px 14px;margin:5px 4px 0 0;cursor:pointer;box-shadow:0 2px 5px #193b2a18}button.secondary{background:#e9e1d3;color:var(--pri)}button.active{background:#163968}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin:8px 0}th,td{border:1px solid var(--bd);padding:7px;text-align:left;vertical-align:top}th{background:#e8dfd0;color:#31483a}td.code{font-family:Consolas,monospace}
+.g-wrap{overflow:auto;border:1px solid var(--bd);border-radius:9px;background:white;padding:8px;max-width:100%}.g-nodo{fill:#fff;stroke:#1f4e9c;stroke-width:1.6}.g-fin{fill:none}.g-linea{stroke:#44506b;stroke-width:1.3;fill:none}.g-flecha{fill:#44506b}.g-etq{fill:#8a2d00;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:3px}.g-q{fill:#1d2433;font-size:11px}
+pre{white-space:pre-wrap;word-break:break-word;background:#f5f7fb;border:1px solid var(--bd);border-radius:8px;padding:12px;font:13px Consolas;max-height:400px;overflow:auto}
+.tabs{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}.tabs button{background:#e8edf6;color:var(--pri);margin:0}.tabs button.active{background:var(--pri);color:#fff}
+.diagram-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.diagram{border:1px solid var(--bd);border-radius:10px;padding:12px;min-width:0}.diagram h3{margin-top:0}
+.syntax-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tree-scroll{overflow:auto;border:1px solid var(--bd);border-radius:10px;background:#fbfdff;padding:10px}.tree-root{min-width:max-content}.tree-node{text-align:center}.tree-node>span{display:inline-block;border:1px solid #8da9d3;border-radius:8px;background:#edf4ff;padding:6px 9px;margin:4px;color:#24466f;font-weight:600}.tree-node small{font-weight:400;color:#536b8a}.tree-children{display:flex;justify-content:center;gap:8px;position:relative;padding-top:10px}.tree-children>.tree-node{border-top:1px solid #a6b7ce;padding-top:5px}.syntax-grid pre{max-height:none}@media(max-width:800px){.syntax-grid{grid-template-columns:1fr}}
+.status{border-radius:8px;padding:10px;margin-top:8px;font-weight:600}.ok{background:#e8f7ef;color:var(--ok)}.bad{background:#fff0ef;color:var(--er)}
+.receipt{max-width:700px;margin:14px auto;padding:20px;border:1px dashed #aab7c8;background:#fff;font-family:Consolas,monospace}.receipt-head{text-align:center;border-bottom:1px dashed #9aa8bb;padding-bottom:12px}
+.sel{padding:9px;border:1px solid var(--bd);border-radius:8px;margin:5px 0;cursor:pointer}.sel.on{border-color:var(--gold);background:#f5ead7}
+</style>
+</head>
+<body>
+<header>
+    <h1>Estación Receptora Puno</h1>
+    <p>Analizador formal de señales satelitales - SENAMHI</p>
+</header>
+<main>
+    <section class="card">
+        <h2>1. Ingreso de Trama</h2>
+        <form id="formAnalizar" onsubmit="event.preventDefault();analizar();">
+            <label style="font-size:13px;font-weight:bold">Texto Manual:</label>
+            <textarea id="txt" placeholder="Ej: HDR#ST01#TMP-05.2#BAT88">HDR#ST01#TMP-05.2#BAT88
+HDR#ST02#TMP2.5#BAT100
+HDR#ST03#TMP-1.5#BAT50</textarea>
+            <div style="text-align:center;color:#9ca3af;margin:10px 0;font-size:12px">— O —</div>
+            <label style="font-size:13px;font-weight:bold">Subir archivo .txt:</label><br>
+            <input type="file" id="f" accept=".txt" onchange="subir(this)" style="margin-top:5px;margin-bottom:15px">
+            <br>
+            <button type="submit">▶ ANALIZAR MENSAJE</button>
+            <button type="button" class="secondary" onclick="document.getElementById('txt').value=''">Limpiar</button>
+        </form>
+        <p style="font-size:12px;color:var(--mut);margin:10px 0 2px">Ejemplos:</p>
+        <span class="sel" style="display:inline-block;padding:4px 8px" onclick="document.getElementById('txt').value+='\nHDR#ST01#TMP-05.2#BAT88'">Válido (Helada)</span>
+        <span class="sel" style="display:inline-block;padding:4px 8px" onclick="document.getElementById('txt').value+='\nHDR#ST01#TMP5.2#BAT88'">Inválido</span>
+    </section>
+
+    <section class="card">
+        <h2>2. Resultados por Trama</h2>
+        <div id="lista"></div>
+        <div id="receipt"></div>
+    </section>
+
+    <!-- PUNTO 3: ANÁLISIS SINTÁCTICO -->
+    <section class="card full">
+        <h2>3. Análisis sintáctico</h2>
+        <p>La gramática libre de contexto se construye a partir de los tokens. Se muestra la gramática de la trama y el árbol sintáctico de la trama seleccionada cuando es válida.</p>
+        <div id="syntax"></div>
+    </section>
+
+    <!-- PUNTO 4: ANÁLISIS LÉXICO Y AUTÓMATAS -->
+    <section class="card full">
+        <h2>4. Análisis léxico y autómatas</h2>
+        <p>La tabla agrupa los tokens y conserva sus lexemas y posiciones. Desde esta misma sección puedes seleccionar un token o el lenguaje completo para consultar expresiones regulares, AFND/AFD, transiciones, función δ y quíntuplas.</p>
+        <div id="tokens"></div>
+        
+        <!-- Botones de Autómatas -->
+        <div id="selTok" class="tabs"></div>
+        <div id="selTab" class="tabs"></div>
+        <div id="aut"></div>
+    </section>
+</main>
+
+<script>
+let R=[], AUT = {{ automatas | tojson }}, TOK='TK_HEADER', TAB='er', CUR=0;
+const TABS=[['er','Expresión regular'],['afd','AFND ↔ AFD / Conversión'],['tabla','Tabla de transiciones'],['trans','Función δ'],['quin','Quíntupla']];
+
+function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+async function analizar(){
+    const r = await fetch('/api/analizar', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({texto:document.getElementById('txt').value})});
+    R = await r.json();
+    pintar(0);
+}
+
+async function subir(i){
+    const fd = new FormData(); fd.append('archivo', i.files[0]);
+    const r = await fetch('/api/archivo', {method:'POST',body:fd});
+    R = await r.json(); document.getElementById('txt').value = R.map(x=>x.entrada).join('\n');
+    pintar(0);
+}
+
+function pintar(k){
+    CUR = k;
+    document.getElementById('lista').innerHTML = R.map((x,i)=>`<div class="sel ${i===k?'on':''}" onclick="pintar(${i})">${x.valido?'✔':'✘'} ${esc(x.entrada)}</div>`).join('');
+    const x = R[k]; if(!x) return;
+    
+    document.getElementById('lista').innerHTML += `<div class="status ${x.valido?'ok':'bad'}">${x.valido?'TRAMA ACEPTADA':'TRAMA RECHAZADA'} · ${esc(x.mensaje)}</div>`;
+    
+    renderTokens(x);
+    renderReceipt(x);
+    renderSyntax(x);
+}
+
+function renderTokens(x){
+    const groups = {}; (x.tokens||[]).forEach(t => (groups[t.token] ??= []).push(t));
+    const metadata = {
+        TK_HEADER: ['HDR','HDR','{H,D,R}'],
+        TK_DELIM: ['#','#','{#}'],
+        TK_ESTACION: ['ST[0-9]{2}','STDD','{S,T}×D²'],
+        TK_VAR_TEMP: ['TMP','TMP','{T,M,P}'],
+        TK_NUM_REAL: ['-?[0-9]+\\.[0-9]+','(-)DDD.DD','({-}∪ε)×Dⁿ·.·Dⁿ'],
+        TK_BATERIA: ['BAT[0-9]{2,3}','BATDD(D)','{B,A,T}×D²⁻³']
+    };
+    
+    let rows = Object.entries(groups).map(([token,arr]) => {
+        let m = metadata[token] || ['—','—','—'];
+        return `<tr>
+            <td><b>${token}</b></td>
+            <td class="code">${arr.map(t=>esc(t.lexema)).join(', ')}</td>
+            <td class="code">${esc(m[0])}</td>
+            <td>${esc(m[1])}</td>
+            <td>${esc(m[2])}</td>
+            <td>${arr.map(t=>`${esc(t.lexema)} @ ${t.pos}`).join('<br>')}</td>
+        </tr>`;
+    }).join('');
+    
+    document.getElementById('tokens').innerHTML = rows ? 
+        `<table>
+            <thead>
+                <tr><th rowspan="2">Token agrupador</th><th rowspan="2">Lexemas agrupados</th><th colspan="3">Representación del lenguaje</th><th rowspan="2">Posiciones de aparición</th></tr>
+                <tr><th>Notación Regex</th><th>Lenguaje</th><th>Notación por conjuntos</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+        </table>` : '<i>Sin tokens para esta trama.</i>';
+}
+
+function renderReceipt(x){
+    const box = document.getElementById('receipt');
+    if(!x.valido || !x.pedido) {
+        box.innerHTML = `<div class="status bad"><b>TRAMA NO VÁLIDA</b><p>${esc(x.mensaje)}</p></div>`;
+        return;
+    }
+    const p = x.pedido;
+    const alerta = p.temp < 0 ? '<span style="color:var(--er)">🚨 ALERTA DE HELADA</span>' : '<span style="color:var(--ok)">✅ Temperatura Normal</span>';
+    
+    box.innerHTML = `
+    <div class="receipt">
+        <div class="receipt-head"><h2>SENAMHI Puno</h2><b>REPORTE DE TELEMETRÍA</b></div>
+        <p><b>Estación:</b> ${esc(p.estacion)}<br>
+        <b>Temperatura:</b> ${p.temp} °C<br>
+        <b>Batería:</b> ${esc(p.bateria)}<br>
+        <b>Estado:</b> ${alerta}</p>
+    </div>`;
+}
+
+function renderSyntax(x){
+    const el = document.getElementById('syntax');
+    if(!x) { el.innerHTML='<i>Analiza una trama para mostrar su análisis sintáctico.</i>'; return; }
+    
+    const grammar = `G = (V, T, P, S)\nV = {Trama}\nT = {HDR, DELIM, EST, TMP, NUM, BAT}\nS = Trama\nP:\nTrama → HDR DELIM EST DELIM TMP NUM DELIM BAT`;
+    
+    function node(n) {
+        return `<div class="tree-node"><span>${esc(n.etq)}${n.lexema?` <small>(${esc(n.lexema)})</small>`:''}</span>${n.hijos?.length?`<div class="tree-children">${n.hijos.map(node).join('')}</div>`:''}</div>`;
+    }
+    
+    el.innerHTML = `
+    <div class="syntax-grid">
+        <div>
+            <h3>Gramática libre de contexto</h3>
+            <pre>${esc(grammar)}</pre>
+            <p style="font-size:12px;color:var(--mut)">V = variables · T = terminales · P = producciones · S = símbolo inicial</p>
+        </div>
+        <div>
+            <h3>Árbol sintáctico · ${x.valido?'aceptado':'no generado'}</h3>
+            ${x.valido && x.arbol ? `<div class="tree-scroll"><div class="tree-root">${node(x.arbol)}</div></div>` : `<div class="status bad">No se genera árbol porque la trama no es válida. ${esc(x.mensaje)}</div>`}
+        </div>
+    </div>`;
+}
+
+// --- Lógica de Autómatas ---
+function selTok(t) { TOK = t; pintarAut(); }
+function selTab(t) { TAB = t; pintarAut(); }
+
+function tablaHTML(t) {
+    return '<div class="g-wrap"><table><tr><th>Estado</th>'+t.cols.map(c=>`<th>${esc(c)}</th>`).join('')+'</tr>'+t.filas.map(f=>`<tr><td><b>${esc(f.estado)}</b></td>`+f.celdas.map(c=>`<td class="code">${esc(c)}</td>`).join('')+'</tr>').join('')+'</table></div>';
+}
+
+function pintarAut() {
+    document.getElementById('selTok').innerHTML = AUT.map(a=>`<button class="${a.token===TOK?'active':''}" onclick="selTok('${a.token}')">${a.token==='LENGUAJE_COMPLETO'?'LENGUAJE COMPLETO':a.token}</button>`).join('');
+    document.getElementById('selTab').innerHTML = TABS.map(t=>`<button class="${t[0]===TAB?'active':''}" onclick="selTab('${t[0]}')">${t[1]}</button>`).join('');
+    
+    const a = AUT.find(z=>z.token===TOK), el = document.getElementById('aut');
+    if(!a) { el.innerHTML=''; return; }
+    
+    let h = '';
+    if(TAB==='er') h = `<h3>Expresión regular real de ${a.token}</h3><pre>${esc(a.er)}</pre>`;
+    
+    if(TAB==='afd') {
+        let mapping = a.afd.subconjuntos || {};
+        h = `<div class="diagram-pair">
+                <div class="diagram">
+                    <h3>ANTES DE LA CONVERSIÓN – AFND</h3>
+                    <p>Estados: ${a.afnd.estados.length} · Inicial: ${a.afnd.inicial} · Finales: ${a.afnd.finales.join(', ')}</p>
+                    <div class="g-wrap">${a.afnd.svg}</div>
+                </div>
+                <div class="diagram">
+                    <h3>DESPUÉS DE LA CONVERSIÓN – AFD</h3>
+                    <p>Estados: ${a.afd.estados.length} · Inicial: ${a.afd.inicial} · Finales: ${a.afd.finales.join(', ')}</p>
+                    <div class="g-wrap">${a.afd.svg}</div>
+                </div>
+             </div>
+             <h3>Correspondencia de subconjuntos</h3>
+             <table><tr><th>Estado AFD</th><th>Subconjunto de estados AFND</th><th>¿Final?</th></tr>${Object.entries(mapping).map(([q,ss])=>`<tr><td>${q}</td><td class="code">{${ss.join(', ')}}</td><td>${a.afd.finales.includes(q)?'Sí':'No'}</td></tr>`).join('')}</table>
+             <h3>Resumen del método de subconjuntos</h3>
+             <ol>
+                <li>Estado inicial: ${a.afnd.inicial}.</li>
+                <li>Se calcula el ε-cierre del estado inicial para formar el estado inicial del AFD.</li>
+                <li>Para cada estado-subconjunto y símbolo del alfabeto, se calcula el movimiento y su ε-cierre.</li>
+                <li>Se incorporan los subconjuntos nuevos hasta no obtener estados adicionales.</li>
+                <li>Son finales los subconjuntos que contienen al menos un estado final del AFND.</li>
+                <li>Resultado: ${a.afd.estados.length} estados AFD y ${a.afd.transiciones.length} transiciones.</li>
+             </ol>`;
+    }
+    if(TAB==='tabla') h = '<h3>Tabla de transiciones del AFD</h3>'+tablaHTML(a.afd.tabla);
+    if(TAB==='trans') h = '<h3>Función de transición δ del AFD</h3><pre>'+a.afd.transiciones.map(esc).join('\n')+'</pre>';
+    if(TAB==='quin') h = '<h3>Quíntupla del AFD</h3><pre>'+a.afd.quintupla.map(r=>r[0]+' = '+esc(r[1])).join('\n')+'</pre><h3>Quíntupla del AFND</h3><pre>'+a.afnd.quintupla.map(r=>r[0]+' = '+esc(r[1])).join('\n')+'</pre>';
+    
+    el.innerHTML = h;
+}
+
+// Inicialización
+analizar();
+pintarAut();
+</script>
+</body>
+</html>
